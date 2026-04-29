@@ -3,22 +3,34 @@
 import { useRef, useState } from 'react'
 
 interface DrawingLayerProps {
+  canvasRef?: React.RefObject<HTMLCanvasElement>
   width: number
   height: number
   brushSize: number
   brushColor: string
+  tool: 'draw' | 'erase' | 'move'
   onHistoryChange: (history: ImageData[]) => void
 }
 
 export default function DrawingLayer({
+  canvasRef: externalRef,
   width,
   height,
   brushSize,
   brushColor,
+  tool,
   onHistoryChange,
 }: DrawingLayerProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const internalRef = useRef<HTMLCanvasElement>(null)
+  const canvasRef = externalRef || internalRef
   const [isDrawing, setIsDrawing] = useState(false)
+
+  // Update cursor based on tool
+  const getCursorStyle = () => {
+    if (tool === 'erase') return 'cursor-eraser'
+    if (tool === 'move') return 'cursor-grab'
+    return 'cursor-crosshair'
+  }
 
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
     setIsDrawing(true)
@@ -37,7 +49,7 @@ export default function DrawingLayer({
   }
 
   const draw = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!isDrawing) return
+    if (!isDrawing || tool === 'move') return
 
     const canvas = canvasRef.current
     if (!canvas) return
@@ -51,7 +63,15 @@ export default function DrawingLayer({
       ctx.lineWidth = brushSize
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
-      ctx.strokeStyle = brushColor
+
+      if (tool === 'erase') {
+        ctx.globalCompositeOperation = 'destination-out'
+        ctx.strokeStyle = 'rgba(0,0,0,1)'
+      } else {
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.strokeStyle = brushColor
+      }
+
       ctx.lineTo(x, y)
       ctx.stroke()
     }
@@ -110,7 +130,7 @@ export default function DrawingLayer({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="absolute top-0 left-0 border-2 border-border rounded-lg touch-none"
+      className={`absolute top-0 left-0 border-2 border-border rounded-lg touch-none ${getCursorStyle()}`}
       style={{ touchAction: 'none' }}
     />
   )
